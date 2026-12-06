@@ -34,6 +34,13 @@ Set `CARD_COMPILER_DIR` to that checkout. The check scans staged/tracked
 finding. Expected presentation skins and fetched inputs are outside this scope.
 The mirror no longer carries a scanner or policy copy.
 
+`summarize_reports.py` prints the nightly reports to the public job log as an
+allowlisted aggregate only: counts, flags, list lengths and checked enum values.
+The full reports can hold the text the IP gate withholds, so no string read from
+them is printed; they stay on the runner and are never uploaded (the repository
+uses no GitHub Actions artifact or cache storage). `test_summarize_reports.py`
+proves a rejected report's match text never reaches the output.
+
 ## Skin-format producers (the ratified SS0-SS5 package)
 
 The card-skin format package ratified in DeepScry issue ds-5432 (normative
