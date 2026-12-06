@@ -68,6 +68,9 @@ jobs:
       - name: Test corpus scanner contract
         run: python3 scripts/test_check_corpus_ip.py
 
+      - name: Test the public report summary withholds match text
+        run: python3 scripts/test_summarize_reports.py
+
       # No GitHub Actions cache: the tool is installed fresh every night (a
       # minute or two). Its compiled-script cache was never kept either: on
       # 2026-09-28 a restored ~/.cache/rust-script ran a stale generator
@@ -98,19 +101,11 @@ jobs:
             echo "No new commit; mirror already matches upstream."
           fi
 
-      # The scanner reports go to the job log, not to GitHub Actions artifact
-      # storage, which this repository never uses (owner, December 6, 2026).
-      - name: Print reports
+      # This repository is public, and the full reports can hold the very text
+      # the IP gate withholds, so the log gets an allowlisted aggregate only
+      # (counts, flags, list lengths; scripts/summarize_reports.py). The full
+      # reports stay on the runner: nothing here uses GitHub Actions artifact
+      # storage (owner, December 6, 2026).
+      - name: Summarize reports
         if: always()
-        run: |
-          shopt -s nullglob
-          reports=(.cache/reports/*.json)
-          if [ "${#reports[@]}" -eq 0 ]; then
-            echo "No reports were written."
-          fi
-          for report in "${reports[@]}"; do
-            echo "::group::$report ($(wc -c < "$report") bytes)"
-            head -c 1000000 "$report"
-            echo
-            echo "::endgroup::"
-          done
+        run: python3 scripts/summarize_reports.py .cache/reports
