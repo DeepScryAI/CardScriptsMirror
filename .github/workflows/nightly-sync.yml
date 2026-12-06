@@ -38,6 +38,16 @@ jobs:
           # which a shallow clone cannot see.
           fetch-depth: 0
 
+      # Owner, December 6, 2026: no code here may touch GitHub Actions
+      # artifact or cache storage. The names are split across quotes so this
+      # check does not match itself.
+      - name: Refuse GitHub Actions storage
+        run: |
+          if grep -rnE 'upload-''artifact|download-''artifact|actions/''cache|rust-''cache|/actions/''artifacts|/actions/''caches' .github; then
+            echo "::error::GitHub Actions artifact or cache storage is not used by this repository."
+            exit 1
+          fi
+
       - name: Read shared scanner revision
         id: scanner
         run: |
@@ -58,16 +68,10 @@ jobs:
       - name: Test corpus scanner contract
         run: python3 scripts/test_check_corpus_ip.py
 
-      # Cache only the rust-script TOOL. Its compiled-script cache is NOT kept:
-      # on 2026-09-28 a restored ~/.cache/rust-script ran a stale generator
-      # binary (an error message from code already replaced), and recompiling
-      # the scripts costs a minute or two a night.
-      - name: Cache the rust-script tool
-        uses: actions/cache@v4
-        with:
-          path: ~/.cargo/bin/rust-script
-          key: rust-script-tool-v1
-
+      # No GitHub Actions cache: the tool is installed fresh every night (a
+      # minute or two). Its compiled-script cache was never kept either: on
+      # 2026-09-28 a restored ~/.cache/rust-script ran a stale generator
+      # binary.
       - name: Install rust-script
         run: command -v rust-script || cargo install rust-script --locked
 
@@ -94,10 +98,19 @@ jobs:
             echo "No new commit; mirror already matches upstream."
           fi
 
-      - name: Upload reports
+      # The scanner reports go to the job log, not to GitHub Actions artifact
+      # storage, which this repository never uses (owner, December 6, 2026).
+      - name: Print reports
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nightly-sync-reports
-          path: .cache/reports/*.json
-          retention-days: 30
+        run: |
+          shopt -s nullglob
+          reports=(.cache/reports/*.json)
+          if [ "${#reports[@]}" -eq 0 ]; then
+            echo "No reports were written."
+          fi
+          for report in "${reports[@]}"; do
+            echo "::group::$report ($(wc -c < "$report") bytes)"
+            head -c 1000000 "$report"
+            echo
+            echo "::endgroup::"
+          done
