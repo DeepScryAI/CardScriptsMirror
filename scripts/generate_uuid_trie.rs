@@ -191,6 +191,8 @@ impl From<Vec<(String, CardScriptId)>> for NameReferences {
 struct NameIndex {
     whole_cards: BTreeMap<String, BTreeMap<OracleId, IdentityEvidence>>,
     faces: BTreeMap<String, BTreeMap<OracleId, IdentityEvidence>>,
+    whole_cards_dash_folded: BTreeMap<String, BTreeMap<OracleId, IdentityEvidence>>,
+    faces_dash_folded: BTreeMap<String, BTreeMap<OracleId, IdentityEvidence>>,
     color_identities: BTreeMap<OracleId, String>,
 }
 
@@ -209,6 +211,14 @@ struct FaceSignature {
     type_line: String,
 }
 
+fn normalize_dashes(name: &str) -> String {
+    name.replace(['\u{2013}', '\u{2014}'], "-")
+}
+
+fn has_dash_punctuation(name: &str) -> bool {
+    name.contains(['-', '\u{2013}', '\u{2014}'])
+}
+
 impl NameIndex {
     fn insert_whole_card(
         &mut self,
@@ -217,20 +227,65 @@ impl NameIndex {
         oracle_text: Option<&str>,
         signature: CardSignature,
     ) {
-        insert_identity(&mut self.whole_cards, name, oracle_id, oracle_text, signature);
+        insert_identity(
+            &mut self.whole_cards,
+            name,
+            oracle_id.clone(),
+            oracle_text,
+            signature.clone(),
+        );
+        if has_dash_punctuation(name) {
+            let folded = normalize_dashes(name);
+            insert_identity(
+                &mut self.whole_cards_dash_folded,
+                &folded,
+                oracle_id,
+                oracle_text,
+                signature,
+            );
+        }
     }
 
     fn insert_face(&mut self, name: &str, oracle_id: OracleId, oracle_text: Option<&str>, signature: CardSignature) {
-        insert_identity(&mut self.faces, name, oracle_id, oracle_text, signature);
+        insert_identity(
+            &mut self.faces,
+            name,
+            oracle_id.clone(),
+            oracle_text,
+            signature.clone(),
+        );
+        if has_dash_punctuation(name) {
+            let folded = normalize_dashes(name);
+            insert_identity(
+                &mut self.faces_dash_folded,
+                &folded,
+                oracle_id,
+                oracle_text,
+                signature,
+            );
+        }
     }
 
     fn lookup(&self, name: &str) -> Option<&BTreeMap<OracleId, IdentityEvidence>> {
         // A complete card name is authoritative. Face aliases are needed for
         // Forge's split/adventure face scripts, but a new multi-face card can
-        // legitimately reuse the name of an older standalone card.
+        // legitimately reuse the name of an older standalone card. When exact
+        // lookup misses, fall back to dash-folded punctuation so Forge's ASCII
+        // hyphen matches Scryfall's em-dash / en-dash spellings.
+        let trimmed = name.trim();
         self.whole_cards
-            .get(name.trim())
-            .or_else(|| self.faces.get(name.trim()))
+            .get(trimmed)
+            .or_else(|| self.faces.get(trimmed))
+            .or_else(|| {
+                if has_dash_punctuation(trimmed) {
+                    let folded = normalize_dashes(trimmed);
+                    self.whole_cards_dash_folded
+                        .get(&folded)
+                        .or_else(|| self.faces_dash_folded.get(&folded))
+                } else {
+                    None
+                }
+            })
     }
 
     fn distinct_name_count(&self) -> usize {
@@ -371,9 +426,9 @@ fn validate_output_path(output: &Path) -> Result<()> {
 }
 
 fn load_name_index(cache: &Path) -> Result<NameIndex> {
-    let mut index = NameIndex::default();
-    scryfall_bulk::for_each_card(cache, |card| index_card(&mut index, card))?;
-    Ok(index)
+    let mut builder = NameIndexBuilder::default();
+    scryfall_bulk::for_each_card(cache, |card| builder.ingest(card))?;
+    Ok(builder.finish())
 }
 
 fn load_catalog_index(path: &Path) -> Result<CatalogIndex> {
@@ -432,28 +487,63 @@ fn load_catalog_index(path: &Path) -> Result<CatalogIndex> {
     Ok(index)
 }
 
-#[cfg(test)]
-fn index_cards(cards: Vec<ScryfallCard>) -> NameIndex {
-    let mut index = NameIndex::default();
-    for card in cards {
-        index_card(&mut index, card);
-    }
-    index
+#[derive(Default)]
+struct NameIndexBuilder {
+    index: NameIndex,
+    english_oracles: BTreeSet<OracleId>,
+    non_english_fallback: Vec<ScryfallCard>,
 }
 
-fn index_card(index: &mut NameIndex, card: ScryfallCard) {
-    // Art Series checklist cards copy a real card's face name but have their
-    // own non-game Oracle UUID. They must never make a playable name
-    // ambiguous. Other layouts, including schemes and planes, are game
-    // objects with scripts and remain eligible.
-    if card.lang != "en"
-        || matches!(
+impl NameIndexBuilder {
+    fn ingest(&mut self, card: ScryfallCard) {
+        // Art Series checklist cards copy a real card's face name but have their
+        // own non-game Oracle UUID. They must never make a playable name
+        // ambiguous. Other layouts, including schemes and planes, are game
+        // objects with scripts and remain eligible.
+        if matches!(
             card.layout.as_str(),
             "art_series" | "double_faced_token" | "emblem" | "front_card" | "token"
-        )
-    {
-        return;
+        ) {
+            return;
+        }
+        let Some(oracle_id) = card.oracle_id.map(OracleId) else {
+            return;
+        };
+        if card.lang == "en" {
+            self.english_oracles.insert(oracle_id);
+            index_card_entry(&mut self.index, card, true);
+        } else {
+            // Retain non-English printings as a fallback only for Oracle IDs
+            // that have no English printing at all (e.g. Sega Dreamcast cards,
+            // where Scryfall stores an English Oracle `name` on `lang: "ja"`).
+            self.non_english_fallback.push(card);
+        }
     }
+
+    fn finish(mut self) -> NameIndex {
+        for card in self.non_english_fallback {
+            let Some(oracle_id) = card.oracle_id.map(OracleId) else {
+                continue;
+            };
+            if self.english_oracles.contains(&oracle_id) {
+                continue;
+            }
+            index_card_entry(&mut self.index, card, false);
+        }
+        self.index
+    }
+}
+
+#[cfg(test)]
+fn index_cards(cards: Vec<ScryfallCard>) -> NameIndex {
+    let mut builder = NameIndexBuilder::default();
+    for card in cards {
+        builder.ingest(card);
+    }
+    builder.finish()
+}
+
+fn index_card_entry(index: &mut NameIndex, card: ScryfallCard, include_printed_names: bool) {
     let Some(oracle_id) = card.oracle_id.map(OracleId) else {
         return;
     };
@@ -469,13 +559,15 @@ fn index_card(index: &mut NameIndex, card: ScryfallCard) {
         card.oracle_text.as_deref(),
         whole_signature.clone(),
     );
-    if let Some(printed_name) = card.printed_name {
-        index.insert_whole_card(
-            &printed_name,
-            oracle_id.clone(),
-            card.oracle_text.as_deref(),
-            whole_signature,
-        );
+    if include_printed_names {
+        if let Some(printed_name) = card.printed_name {
+            index.insert_whole_card(
+                &printed_name,
+                oracle_id.clone(),
+                card.oracle_text.as_deref(),
+                whole_signature,
+            );
+        }
     }
     for face in card.card_faces {
         let face_signature = CardSignature(vec![scryfall_face_signature(&face)]);
@@ -485,13 +577,15 @@ fn index_card(index: &mut NameIndex, card: ScryfallCard) {
             face.oracle_text.as_deref(),
             face_signature.clone(),
         );
-        if let Some(printed_name) = face.printed_name {
-            index.insert_face(
-                &printed_name,
-                oracle_id.clone(),
-                face.oracle_text.as_deref(),
-                face_signature,
-            );
+        if include_printed_names {
+            if let Some(printed_name) = face.printed_name {
+                index.insert_face(
+                    &printed_name,
+                    oracle_id.clone(),
+                    face.oracle_text.as_deref(),
+                    face_signature,
+                );
+            }
         }
     }
 }
@@ -2601,5 +2695,111 @@ mod tests {
         let mut unaccounted_fixed = Vec::new();
         reconcile_identities(source_root, &source_texts, &attempted_fixed, &mut unaccounted_fixed);
         assert!(unaccounted_fixed.is_empty(), "both identities attempted -> nothing unaccounted");
+    }
+
+    #[test]
+    fn non_english_printing_indexes_only_when_no_english_printing_exists() {
+        let non_en_only_id = Uuid::from_u128(0x1001);
+        let has_en_id = Uuid::from_u128(0x1002);
+        let index = index_cards(vec![
+            ScryfallCard {
+                lang: "ja".to_owned(),
+                layout: "normal".to_owned(),
+                name: "Fixture Qzx NonEnglishOnly".to_owned(),
+                printed_name: Some("Fixture Qzx LocalizedPrint".to_owned()),
+                oracle_id: Some(non_en_only_id),
+                mana_cost: "{1}{R}".to_owned(),
+                type_line: "Sorcery".to_owned(),
+                colors: vec!["R".to_owned()],
+                ..Default::default()
+            },
+            ScryfallCard {
+                lang: "ja".to_owned(),
+                layout: "normal".to_owned(),
+                name: "Fixture Qzx ForeignDuplicate".to_owned(),
+                oracle_id: Some(has_en_id),
+                mana_cost: "{G}".to_owned(),
+                type_line: "Instant".to_owned(),
+                colors: vec!["G".to_owned()],
+                ..Default::default()
+            },
+            ScryfallCard {
+                lang: "en".to_owned(),
+                layout: "normal".to_owned(),
+                name: "Fixture Qzx EnglishPrimary".to_owned(),
+                oracle_id: Some(has_en_id),
+                mana_cost: "{G}".to_owned(),
+                type_line: "Instant".to_owned(),
+                colors: vec!["G".to_owned()],
+                ..Default::default()
+            },
+        ]);
+
+        let non_en_hits = index
+            .lookup("Fixture Qzx NonEnglishOnly")
+            .expect("non-English-only oracle should be indexed by its English Oracle name");
+        assert!(non_en_hits.contains_key(&OracleId(non_en_only_id)));
+        assert!(
+            index.lookup("Fixture Qzx LocalizedPrint").is_none(),
+            "non-English fallback must not index localized printed_name"
+        );
+        let en_hits = index
+            .lookup("Fixture Qzx EnglishPrimary")
+            .expect("English printing should be indexed");
+        assert!(en_hits.contains_key(&OracleId(has_en_id)));
+        assert!(
+            index.lookup("Fixture Qzx ForeignDuplicate").is_none(),
+            "non-English printing must be ignored once an English printing exists for the same oracle_id"
+        );
+    }
+
+    #[test]
+    fn lookup_matches_ascii_hyphen_against_em_dash_fallback() {
+        let em_dash_id = Uuid::from_u128(0x2001);
+        let exact_hyphen_id = Uuid::from_u128(0x2002);
+        let index = index_cards(vec![
+            ScryfallCard {
+                lang: "en".to_owned(),
+                layout: "planar".to_owned(),
+                name: "Fixture Qzx\u{2014}Time Crisis".to_owned(),
+                oracle_id: Some(em_dash_id),
+                type_line: "Phenomenon".to_owned(),
+                ..Default::default()
+            },
+            ScryfallCard {
+                lang: "en".to_owned(),
+                layout: "normal".to_owned(),
+                name: "Fixture Qzx-Exact".to_owned(),
+                oracle_id: Some(exact_hyphen_id),
+                type_line: "Artifact".to_owned(),
+                ..Default::default()
+            },
+            ScryfallCard {
+                lang: "en".to_owned(),
+                layout: "normal".to_owned(),
+                name: "Fixture Qzx\u{2014}Exact".to_owned(),
+                oracle_id: Some(em_dash_id),
+                type_line: "Artifact".to_owned(),
+                ..Default::default()
+            },
+        ]);
+
+        let exact = index
+            .lookup("Fixture Qzx\u{2014}Time Crisis")
+            .expect("exact em-dash lookup");
+        assert!(exact.contains_key(&OracleId(em_dash_id)));
+
+        let folded = index
+            .lookup("Fixture Qzx-Time Crisis")
+            .expect("ASCII hyphen should fall back to em-dash spelling");
+        assert_eq!(folded.len(), 1);
+        assert!(folded.contains_key(&OracleId(em_dash_id)));
+
+        // Exact match takes precedence over dash-folded match when both exist.
+        let exact_wins = index
+            .lookup("Fixture Qzx-Exact")
+            .expect("exact ASCII hyphen spelling");
+        assert_eq!(exact_wins.len(), 1);
+        assert!(exact_wins.contains_key(&OracleId(exact_hyphen_id)));
     }
 }
