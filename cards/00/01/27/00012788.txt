@@ -6,12 +6,12 @@ Types:Plane Ravnica
 T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature | TriggerZones$ Command | Execute$ OssuaryCounters
 SVar:OssuaryCounters:DB$ PutCounter | ValidTgts$ Creature | TargetsWithDefinedController$ TriggeredCardController | TargetingPlayer$ TriggeredCardController | CounterType$ P1P1 | CounterNum$ OssuaryX | TargetMin$ 1 | TargetMax$ MaxTgts | DividedAsYouChoose$ OssuaryX
 SVar:OssuaryX:TriggeredCard$CardPower
-SVar:MaxTgts:TriggeredCardController$Valid Creature.YouCtrl
+SVar:MaxTgts:TriggeredCardController$ValidBattlefield Creature.YouCtrl
 T:Mode$ ChaosEnsues | TriggerZones$ Command | Execute$ RolledChaos
-SVar:RolledChaos:DB$ ChangeZoneAll | ChangeType$ Creature | Imprint$ True | Origin$ Battlefield | Destination$ Exile | SubAbility$ OssuaryRepeat
+SVar:RolledChaos:DB$ ChangeZoneAll | ChangeType$ Creature | RememberLKI$ True | Origin$ Battlefield | Destination$ Exile | SubAbility$ OssuaryRepeat
 SVar:OssuaryRepeat:DB$ RepeatEach | RepeatPlayers$ Player | RepeatSubAbility$ OssuaryTokens | SubAbility$ WalkAway | ChangeZoneTable$ True
 SVar:OssuaryTokens:DB$ Token | TokenAmount$ OsX | TokenScriptIds$ 35601 | TokenOwner$ Player.IsRemembered
-SVar:WalkAway:DB$ Planeswalk | SubAbility$ ClearImprinted
-SVar:ClearImprinted:DB$ Cleanup | ClearImprinted$ True
-SVar:OsX:ImprintedLKI$Valid Card.RememberedPlayerCtrl$CardPower
-SVar:AIRollPlanarDieParams:Mode$ Random | MinTurn$ 5
+SVar:WalkAway:DB$ Planeswalk | SubAbility$ ClearRemembered
+SVar:ClearRemembered:DB$ Cleanup | ClearRemembered$ True
+SVar:OsX:RememberedLKI$Valid Card.RememberedPlayerCtrl$CardPower
+SVar:AIRollPlanarDieParams:Mode$ Random | MinTurn$ 5 | HasValidCardInZone$ Battlefield:Creature.OppCtrl | RollInMain1$ True

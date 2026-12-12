@@ -1,0 +1,13 @@
+Id:36971
+ColorIdentity:RG
+OriginSet:G548b5bb8af2562d7
+ManaCost:1 R G
+Types:Legendary Creature Shark
+PT:3/4
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigBlood
+SVar:TrigBlood:DB$ Token | TokenScriptIds$ 35539 | TokenOwner$ You
+T:Mode$ DiscardedAll | ValidPlayer$ You | ValidCard$ Land | TriggerZones$ Battlefield | Execute$ TrigExile | OptionalDecider$ You
+SVar:TrigExile:DB$ ChangeZone | Origin$ Graveyard | Destination$ Exile | ChangeType$ Card.TriggeredCards | ChangeNum$ 1 | Hidden$ True | RememberChanged$ True | SubAbility$ DBDelTrig
+SVar:DBDelTrig:DB$ DelayedTrigger | Mode$ Phase | Phase$ End of Turn | Execute$ TrigReturn | RememberObjects$ RememberedLKI | SubAbility$ DBCleanup
+SVar:TrigReturn:DB$ ChangeZone | Defined$ DelayTriggerRememberedLKI | Origin$ Exile | Destination$ Battlefield | Tapped$ True
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True

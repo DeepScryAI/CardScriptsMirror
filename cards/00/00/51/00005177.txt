@@ -1,0 +1,11 @@
+Id:5177
+ColorIdentity:G
+OriginSet:G0675c7eb4ac29dac
+ManaCost:2 G
+Types:Creature Druid
+PT:2/2
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigRepeat
+SVar:TrigRepeat:DB$ RepeatEach | RepeatCards$ Land | RepeatSubAbility$ DBChooseLT | SubAbility$ DBCleanup
+SVar:DBChooseLT:DB$ ChooseType | Defined$ You | AtRandom$ True | Type$ Basic Land | SubAbility$ DBAnimate
+SVar:DBAnimate:DB$ Animate | Defined$ Remembered | Types$ ChosenType | RemoveLandTypes$ True | Duration$ Permanent
+SVar:DBCleanup:DB$ Cleanup | ClearChosenType$ True

@@ -1,0 +1,14 @@
+Id:36962
+ColorIdentity:B
+OriginSet:G8a59924df6623252
+ManaCost:5 B B
+Types:Legendary Creature Human Noble
+PT:2/4
+K:Trample
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigMonarch
+SVar:TrigMonarch:DB$ BecomeMonarch
+T:Mode$ ChangesZone | ValidCard$ Creature.!token+Other | Origin$ Battlefield | Destination$ Graveyard | Execute$ TrigToken | TriggerZones$ Battlefield | CheckDefinedPlayer$ You.isMonarch | NoResolvingCheck$ True
+SVar:TrigToken:AB$ Token | Cost$ PayLife<1> | TokenScriptIds$ 35548
+T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigDestroy
+SVar:TrigDestroy:DB$ Destroy | ValidTgts$ Creature.OppCtrl+powerEQX
+SVar:X:Count$Valid Creature.OppCtrl$GreatestCardPower
