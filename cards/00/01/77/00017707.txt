@@ -1,0 +1,11 @@
+Id:17707
+ColorIdentity:W
+OriginSet:G1b9a73841edd3e32
+ManaCost:W
+Types:Enchantment
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExile
+SVar:TrigExile:DB$ ChangeZone | Origin$ Battlefield | Destination$ Exile | ValidTgts$ Creature.OppCtrl | Duration$ UntilHostLeavesPlay
+T:Mode$ Phase | Phase$ Upkeep | TriggerZones$ Battlefield | IsPresent$ Card.ExiledWithSource+ActivePlayerCtrl | PresentZone$ Exile | Execute$ TrigRoll
+SVar:TrigRoll:DB$ RollDice | Defined$ TriggeredPlayer | Amount$ 2 | Sides$ 6 | UseDifferenceBetweenRolls$ True | ResultSVar$ Difference | SubAbility$ DBSacrifice
+SVar:DBSacrifice:DB$ Sacrifice | Defined$ Self | ConditionCheckSVar$ Difference | ConditionSVarCompare$ EQ0
+SVar:PlayMain1:TRUE
