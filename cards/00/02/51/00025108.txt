@@ -9,6 +9,7 @@ T:Mode$ Phase | Phase$ End of Turn | Execute$ TrigDraft | ValidPlayer$ You | Tri
 SVar:TrigDraft:DB$ MakeCard | Conjure$ True | AtRandom$ True | SpellbookCatalogIds$ 224,22973,21009,21113,21675,23143,18428,18441,18950,15184,22513,16589,22674 | WithCounter$ EGG | WithCounterNum$ 3 | Zone$ Exile | FaceDown$ True | RememberMade$ True | SubAbility$ DBAnimate
 SVar:DBAnimate:DB$ Animate | Defined$ Remembered | Duration$ Permanent | Triggers$ TrigRemoveEgg | SubAbility$ DBCleanup
 SVar:TrigRemoveEgg:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Exile | Execute$ DBRemoveCounter
-SVar:DBRemoveCounter:DB$ RemoveCounter | CounterType$ EGG | SubAbility$ DBReturn
+SVar:DBRemoveCounter:DB$ RemoveCounter | CounterType$ EGG | SubAbility$ DBFaceUp
+SVar:DBFaceUp:DB$ SetState | Mode$ TurnFaceUp | ConditionDefined$ Self | ConditionPresent$ Card.counters_EQ0_EGG | SubAbility$ DBReturn
 SVar:DBReturn:DB$ ChangeZone | Origin$ Exile | Destination$ Battlefield | ConditionDefined$ Self | ConditionPresent$ Card.counters_EQ0_EGG
 SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
