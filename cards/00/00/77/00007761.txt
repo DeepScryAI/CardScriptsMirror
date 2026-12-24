@@ -3,12 +3,12 @@ ColorIdentity:R
 OriginSet:G3fddc6426f419054
 ManaCost:5 R
 Types:Sorcery
-A:SP$ Repeat | RepeatSubAbility$ DBExileThree | RepeatCheckSVar$ X | RepeatSVarCompare$ EQ0 | SubAbility$ DBToken
+A:SP$ Repeat | RepeatSubAbility$ DBExileThree | RepeatCheckSVar$ X | RepeatSVarCompare$ EQ1 | SubAbility$ DBToken
 SVar:DBExileThree:DB$ Cleanup | ClearImprinted$ True | SubAbility$ DBExile1
 SVar:DBExile1:DB$ Dig | RememberChanged$ True | DestinationZone$ Exile | DigNum$ 1 | ChangeNum$ All | SubAbility$ DBExile2
 SVar:DBExile2:DB$ Dig | RememberChanged$ True | DestinationZone$ Exile | DigNum$ 1 | ChangeNum$ All | SubAbility$ DBExile3
 SVar:DBExile3:DB$ Dig | RememberChanged$ True | DestinationZone$ Exile | DigNum$ 1 | ChangeNum$ All | Imprint$ True
-SVar:X:Count$ValidExile Land.IsImprinted
+SVar:X:Count$ValidExile Card.nonLand+IsImprinted
 SVar:DBToken:DB$ Token | TokenAmount$ Y | TokenScriptIds$ 35784 | TokenOwner$ You | SubAbility$ DBCleanup
 SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True | ClearImprinted$ True
 SVar:Y:Count$ValidExile Card.IsRemembered+nonLand

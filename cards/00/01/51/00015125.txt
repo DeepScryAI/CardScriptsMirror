@@ -4,8 +4,7 @@ OriginSet:Gdb18f239871b8cef
 ManaCost:2 G
 Types:Instant
 A:SP$ Fog | SubAbility$ DBRepeatLook
-SVar:DBRepeatLook:DB$ Repeat | RepeatSubAbility$ DBCleanLoop | RepeatDefined$ Remembered | RepeatPresent$ Card | SubAbility$ DBCleanup
-SVar:DBCleanLoop:DB$ Cleanup | ClearRemembered$ True | SubAbility$ DBChoose
-SVar:DBChoose:DB$ ChooseCard | Choices$ Creature.faceDown+attacking,Creature.faceDown+blocking | RememberChosen$ True | SubAbility$ DBLook
-SVar:DBLook:DB$ LookAt | Defined$ Remembered
+SVar:DBRepeatLook:DB$ Repeat | RepeatSubAbility$ DBChoose | RepeatDefined$ ChosenCard | RepeatPresent$ Card | SubAbility$ DBCleanup
+SVar:DBChoose:DB$ ChooseCard | Choices$ Creature.faceDown+attacking+!IsRemembered,Creature.faceDown+blocking+!IsRemembered | RememberChosen$ True | SubAbility$ DBLook
+SVar:DBLook:DB$ LookAt | Defined$ ChosenCard
 SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
