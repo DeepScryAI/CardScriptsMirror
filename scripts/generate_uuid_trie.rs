@@ -1787,10 +1787,38 @@ fn sanitize_script(
             continue;
         }
         let sanitized = sanitize_runtime_line(line, numeric_name_refs, token_index, &runtime_names, Some(card_id));
-        output.push_str(&sanitized);
+        output.push_str(&correct_upkeep_controller_scope(card_id, &sanitized));
         output.push('\n');
     }
     output
+}
+
+/// UNIV#0/CARD#682's unpaid upkeep affects UNIV#0/CARD#609 under either
+/// player's control. Its continuous bonus applies to its controller's creatures.
+fn correct_upkeep_controller_scope(card_id: CardScriptId, line: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+
+    if card_id != CardScriptId(682) || !line.starts_with("SVar:") {
+        return Cow::Borrowed(line);
+    }
+    let api = line.split_once(":DB$ ").and_then(|(_, body)| body.split(" | ").next());
+    let (old, corrected) = match api {
+        Some("TapAll") => (
+            " | ValidCards$ Card.Self,Creature.YouCtrl+catalogId609",
+            " | ValidCards$ Card.Self,Creature.catalogId609",
+        ),
+        Some("GainControl") => (
+            " | AllValid$ Card.Self,Creature.YouCtrl+catalogId609",
+            " | AllValid$ Card.Self,Creature.catalogId609",
+        ),
+        _ => return Cow::Borrowed(line),
+    };
+    match line.split_once(old) {
+        Some((before, after)) if after.is_empty() || after.starts_with(" | ") => {
+            Cow::Owned(format!("{before}{corrected}{after}"))
+        }
+        _ => Cow::Borrowed(line),
+    }
 }
 
 fn sanitize_token_script(
@@ -2106,6 +2134,27 @@ fn print_report(report: &GenerationReport) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unpaid_upkeep_generation_includes_creatures_on_both_sides() {
+        let forge_text = concat!(
+            "SVar:TrigTap:DB$ TapAll | ValidCards$ Card.Self,Creature.YouCtrl+catalogId609 | UnlessCost$ R R R\n",
+            "SVar:DBGainControl:DB$ GainControl | NewController$ Player.Chosen | AllValid$ Card.Self,Creature.YouCtrl+catalogId609\n",
+            "S:Mode$ Continuous | Affected$ Creature.YouCtrl+catalogId609 | AddPower$ 2 | AddToughness$ 2\n",
+        );
+        let generate = |script, id| {
+            sanitize_script(script, CardScriptId(id), "BR", "Gfixture", &NameReferences::default(), &BTreeMap::new())
+        };
+        let corrected_text = concat!(
+            "SVar:TrigTap:DB$ TapAll | ValidCards$ Card.Self,Creature.catalogId609 | UnlessCost$ R R R\n",
+            "SVar:DBGainControl:DB$ GainControl | NewController$ Player.Chosen | AllValid$ Card.Self,Creature.catalogId609\n",
+            "S:Mode$ Continuous | Affected$ Creature.YouCtrl+catalogId609 | AddPower$ 2 | AddToughness$ 2\n",
+        );
+        let output = generate(forge_text, 682);
+        assert_eq!(output, format!("Id:682\nColorIdentity:BR\nOriginSet:Gfixture\n{corrected_text}"));
+        assert_eq!(generate(corrected_text, 682), output);
+        assert_eq!(generate(forge_text, 609), format!("Id:609\nColorIdentity:BR\nOriginSet:Gfixture\n{forge_text}"));
+    }
 
     fn scratch_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("uuid-trie-test-{name}-{}", std::process::id()));
