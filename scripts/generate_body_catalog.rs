@@ -7,7 +7,7 @@
 //! anyhow = "1.0.99"
 //! clap = { version = "4.5.45", features = ["derive"] }
 //! flate2 = "1.1.2"
-//! reqwest = { version = "0.12.28", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+//! cardskin = { git = "https://github.com/DeepScryAI/card-compiler.git", rev = "db290963fadc55380e318498c8688637cf134e8a", features = ["builder"] }
 //! serde = { version = "1.0.219", features = ["derive"] }
 //! serde_json = "1.0.143"
 //! sha2 = "0.10.9"
@@ -114,7 +114,7 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    scryfall_bulk::ensure_cache(&args.cache, args.refresh)?;
+    scryfall_bulk::ensure_cache(cardskin::download::DownloadTool::GenerateBodyCatalog, &args.cache, args.refresh)?;
     let (bodies, coverage) = match args.previous.as_deref() {
         Some(previous) => incremental_bodies(
             &args.cache,
