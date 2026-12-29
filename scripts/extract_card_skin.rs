@@ -7,7 +7,7 @@
 //! anyhow = "1.0.99"
 //! clap = { version = "4.5.45", features = ["derive"] }
 //! flate2 = "1.1.2"
-//! cardskin = { git = "https://github.com/DeepScryAI/card-compiler.git", rev = "db290963fadc55380e318498c8688637cf134e8a", features = ["builder"] }
+//! cardskin = { git = "https://github.com/DeepScryAI/card-compiler.git", rev = "35049dfa85c1c82bef07a2492842e52f2b030f49", features = ["builder"] }
 //! serde = { version = "1.0.219", features = ["derive"] }
 //! serde_json = "1.0.143"
 //! uuid = { version = "1.18.0", features = ["serde"] }
